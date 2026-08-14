@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IP-R&D 진단봇 | KISTA</title>
+<style>
+  :root {
+    --primary: #1F5D45;
+    --primary-dark: #163F30;
+    --accent: #E8A33D;
+    --accent-bg: #FBF0DD;
+    --accent-text: #8A5A0F;
+    --bg-page: #F4F7F3;
+    --surface: #FFFFFF;
+    --surface-soft: #F0F4F1;
+    --text-primary: #16241D;
+    --text-secondary: #55665C;
+    --text-muted: #8A968E;
+    --border: #E1E7E2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-page);
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
+    color: var(--text-primary);
+    padding: 24px;
+  }
+  .app {
+    width: 100%;
+    max-width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--primary);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .header p:first-child { font-size: 15px; font-weight: 600; margin: 0; }
+  .header p:last-child { font-size: 12px; color: var(--text-muted); margin: 2px 0 0; }
+  #chatlog {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 200px;
+  }
+  .msg { animation: fadeSlide 0.25s ease; }
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .bot-bubble {
+    align-self: flex-start;
+    background: var(--surface-soft);
+    color: var(--text-primary);
+    border-radius: 14px;
+    padding: 10px 14px;
+    max-width: 85%;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .user-bubble {
+    align-self: flex-end;
+    background: var(--primary);
+    color: #fff;
+    border-radius: 14px;
+    padding: 10px 14px;
+    max-width: 85%;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .option-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-self: flex-start;
+  }
+  .qr-btn {
+    font-size: 13px;
+    padding: 8px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .qr-btn:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: var(--surface-soft);
+  }
+  .qr-btn:disabled { opacity: 0.4; cursor: default; }
+  .typing { align-self: flex-start; background: var(--surface-soft); border-radius: 14px; padding: 12px 16px; }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--text-muted); display: inline-block;
+    animation: bounce 1.2s infinite; margin-right: 3px;
+  }
+  .dot:nth-child(2) { animation-delay: 0.15s; }
+  .dot:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bounce {
+    0%, 80%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-4px); }
+  }
+  .result-card {
+    align-self: stretch;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-top: 4px;
+  }
+  .result-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .result-icon {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: var(--accent-bg); color: var(--accent-text);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .result-head p:first-child { font-size: 12px; color: var(--text-muted); margin: 0; }
+  .result-head p:last-child { font-size: 15px; font-weight: 600; margin: 0; }
+  .quote {
+    font-style: italic;
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin: 0 0 10px;
+    line-height: 1.7;
+    padding-left: 10px;
+    border-left: 2px solid var(--border);
+  }
+  .solution { font-size: 13px; color: var(--text-primary); margin: 0 0 14px; line-height: 1.7; }
+  .case-label {
+    font-size: 11px; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.03em; margin: 0 0 6px;
+  }
+  .case-box {
+    background: var(--surface-soft); border-radius: 10px;
+    padding: 10px 12px; margin: 0 0 16px;
+    font-size: 12px; color: var(--text-secondary); line-height: 1.6;
+  }
+  .case-box b { color: var(--text-primary); }
+  .restart-btn {
+    width: 100%; padding: 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface-soft);
+    color: var(--text-primary); font-size: 13px; cursor: pointer;
+  }
+  .restart-btn:hover { border-color: var(--primary); }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <div class="avatar">IP</div>
+    <div>
+      <p>IP-R&D 진단봇</p>
+      <p>KISTA · AI 데모</p>
+    </div>
+  </div>
+  <div id="chatlog"></div>
+</div>
+
+<script>
+const chatlog = document.getElementById('chatlog');
+
+function addBot(text) {
+  const d = document.createElement('div');
+  d.className = 'msg bot-bubble';
+  d.textContent = text;
+  chatlog.appendChild(d);
+}
+
+function addUser(text) {
+  const d = document.createElement('div');
+  d.className = 'msg user-bubble';
+  d.textContent = text;
+  chatlog.appendChild(d);
+}
+
+function addOptions(options, onPick) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg option-group';
+  options.forEach(opt => {
+    const b = document.createElement('button');
+    b.className = 'qr-btn';
+    b.textContent = opt.label;
+    b.onclick = () => {
+      wrap.querySelectorAll('button').forEach(x => x.disabled = true);
+      addUser(opt.label);
+      onPick(opt);
+    };
+    wrap.appendChild(b);
+  });
+  chatlog.appendChild(wrap);
+}
+
+function addTyping() {
+  const d = document.createElement('div');
+  d.className = 'msg typing';
+  d.id = 'typing';
+  d.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+  chatlog.appendChild(d);
+}
+
+const roles = [
+  { label: '기업' },
+  { label: '대학' },
+  { label: '연구기관' }
+];
+
+const types = {
+  newtech: {
+    label: '신기술·신사업 IP전략형',
+    icon: '🚀',
+    quote: '새로운 기술을 개발하고 싶은데, 이미 해외 대기업이 특허 장벽을 다 쳐놓았으면 어쩌지?',
+    solution: '경쟁사 특허를 분석해 침해 위험을 피하고, 공백 영역에서 신기술과 신시장 진출 기회를 함께 찾습니다.',
+    case: { org: '한국전자통신연구원', desc: '해외 의존 국방 부품을 국산화, 특허 38건 출원(해외 13건 포함)' }
+  },
+  valueup: {
+    label: '밸류업(Value-Up) IP-R&D형',
+    icon: '📈',
+    quote: '우리 기술이 참 좋은데, 투자자나 인수 기업에게 이 가치를 어떻게 객관적으로 증명하고 방어할 수 있을까?',
+    solution: '보유 특허를 포트폴리오로 묶고 활용 가치를 객관적으로 진단해, 기술의 몸값을 높이는 전략을 제시합니다.',
+    case: { org: '㈜큐피크바이오', desc: '특허 기반 초기 투자 7.2억원 유치, 50억원대 시리즈A 추진 중' }
+  },
+  approval: {
+    label: 'IP-허가전략 연계형',
+    icon: '📋',
+    quote: '특허는 냈는데, 임상이나 인허가 과정에서 규제에 막히거나 해외 경쟁사 허가 특허에 걸리면 어떡하지?',
+    solution: '기술 개발과 별개로 인허가·규제 장벽까지 함께 대응하는 통합 전략을 지원합니다.',
+    case: { org: '한국생명공학연구원', desc: '항암치료제 후보물질 3건, 총 206억원 규모로 기술이전' }
+  },
+  design: {
+    label: '특허·디자인 융합형',
+    icon: '🎨',
+    quote: '경쟁사가 우리 기술은 모방 안 했는데, 겉모습(디자인)을 교묘하게 베껴서 시장을 교란하고 있어요.',
+    solution: '기술특허만으로는 막을 수 없는 디자인과 외관 모방까지 아우르는 IP 방어 전략을 설계합니다.',
+    case: null
+  }
+};
+
+const worryOptionsByRole = {
+  '기업': [
+    { label: '특허 장벽이 무서워요', key: 'newtech' },
+    { label: '가치 증명이 필요해요', key: 'valueup' },
+    { label: '인허가가 걱정돼요', key: 'approval' },
+    { label: '디자인을 베껴요', key: 'design' }
+  ],
+  '대학': [
+    { label: '선행특허 조사가 막막해요', key: 'newtech' },
+    { label: '기술을 기업에 어떻게 어필하죠', key: 'valueup' },
+    { label: '임상·인증 규제가 걱정돼요', key: 'approval' },
+    { label: '발명 디자인을 어떻게 지키죠', key: 'design' }
+  ],
+  '연구기관': [
+    { label: '선도국 특허부터 뚫어야 해요', key: 'newtech' },
+    { label: '성과를 사업화 자금으로 잇고 싶어요', key: 'valueup' },
+    { label: '인허가·규제 대응이 막막해요', key: 'approval' },
+    { label: '기술과 디자인을 함께 지키고 싶어요', key: 'design' }
+  ]
+};
+
+function showResult(key) {
+  addTyping();
+  setTimeout(() => {
+    document.getElementById('typing')?.remove();
+    const type = types[key];
+
+    const caseHtml = type.case
+      ? `<div class="case-box"><b>${type.case.org}</b> · ${type.case.desc}</div>`
+      : `<div class="case-box" style="color:var(--text-muted)">관련 사례는 실제 서비스에서 사례 DB와 매칭됩니다</div>`;
+
+    const card = document.createElement('div');
+    card.className = 'msg result-card';
+    card.innerHTML = `
+      <div class="result-head">
+        <div class="result-icon">${type.icon}</div>
+        <div>
+          <p>진단 결과</p>
+          <p>${type.label}</p>
+        </div>
+      </div>
+      <p class="quote">"${type.quote}"</p>
+      <p class="solution">${type.solution}</p>
+      <p class="case-label">비슷한 고민을 겪은 사례</p>
+      ${caseHtml}
+      <button class="restart-btn" id="restart">↻ 다시 진단하기</button>
+    `;
+    chatlog.appendChild(card);
+    document.getElementById('restart').onclick = start;
+  }, 900);
+}
+
+function start() {
+  chatlog.innerHTML = '';
+  addBot('안녕하세요, IP-R&D 우수사례집 AI 진단봇이에요. 어디에서 오셨나요?');
+  addOptions(roles, (role) => {
+    setTimeout(() => {
+      addBot('지금 가장 걱정되는 상황을 골라주세요.');
+      const worryOptions = worryOptionsByRole[role.label];
+      addOptions(worryOptions, (opt) => showResult(opt.key));
+    }, 400);
+  });
+}
+
+start();
+</script>
+</body>
+</html>
